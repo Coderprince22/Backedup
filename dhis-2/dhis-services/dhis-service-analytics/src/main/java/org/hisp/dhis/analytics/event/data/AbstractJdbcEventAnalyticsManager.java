@@ -103,6 +103,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -169,6 +170,7 @@ import org.hisp.dhis.commons.collection.ListUtils;
 import org.hisp.dhis.commons.util.SqlHelper;
 import org.hisp.dhis.commons.util.TextUtils;
 import org.hisp.dhis.db.sql.AnalyticsSqlBuilder;
+import org.hisp.dhis.db.util.AnalyticsTableNames;
 import org.hisp.dhis.external.conf.DhisConfigurationProvider;
 import org.hisp.dhis.feedback.ErrorCode;
 import org.hisp.dhis.option.Option;
@@ -279,8 +281,6 @@ public abstract class AbstractJdbcEventAnalyticsManager {
   protected final StageQuerySqlFacade stageQuerySqlFacade;
 
   private final DateFieldPeriodBucketColumnResolver dateFieldPeriodBucketColumnResolver;
-
-  static final String ANALYTICS_EVENT = "analytics_event_";
 
   static final String COLUMN_ENROLLMENT_GEOMETRY_GEOJSON =
       String.format(
@@ -523,7 +523,12 @@ public abstract class AbstractJdbcEventAnalyticsManager {
           if (params.isAggregatedEnrollments()
               && dimension.getDimensionType() == DimensionType.PERIOD) {
             for (DimensionalItemObject it : dimension.getItems()) {
-              columns.add(((PeriodDimension) it).getPeriodType().getPeriodTypeEnum().getName());
+              columns.add(
+                  ((PeriodDimension) it)
+                      .getPeriodType()
+                      .getPeriodTypeEnum()
+                      .getName()
+                      .toLowerCase(Locale.ROOT));
             }
             return;
           }
@@ -552,7 +557,9 @@ public abstract class AbstractJdbcEventAnalyticsManager {
             columns.add(
                 isGroupByClause
                     ? singleQuote(period.getIsoDate())
-                    : singleQuote(period.getIsoDate()) + " as " + period.getPeriodType().getName());
+                    : singleQuote(period.getIsoDate())
+                        + " as "
+                        + period.getPeriodType().getName().toLowerCase(Locale.ROOT));
           } else if (!params.hasPeriods() && params.hasFilterPeriods()) {
             // Assuming same period type for all period filters, as the
             // query planner splits into one query per period type
@@ -561,7 +568,9 @@ public abstract class AbstractJdbcEventAnalyticsManager {
             columns.add(
                 isGroupByClause
                     ? singleQuote(period.getIsoDate())
-                    : singleQuote(period.getIsoDate()) + " as " + period.getPeriodType().getName());
+                    : singleQuote(period.getIsoDate())
+                        + " as "
+                        + period.getPeriodType().getName().toLowerCase(Locale.ROOT));
           } else {
             throw new IllegalStateException(
                 """
@@ -1181,7 +1190,8 @@ public abstract class AbstractJdbcEventAnalyticsManager {
     }
 
     if (params.hasTimeField() && DimensionType.PERIOD == dimension.getDimensionType()) {
-      return sqlBuilder.quote(DATE_PERIOD_STRUCT_ALIAS, col);
+      String expr = sqlBuilder.quote(DATE_PERIOD_STRUCT_ALIAS, col);
+      return isGroupByClause ? expr : expr + " as " + col;
     } else if (DimensionType.ORGANISATION_UNIT == dimension.getDimensionType()) {
       return params
           .getOrgUnitField()
@@ -1195,7 +1205,7 @@ public abstract class AbstractJdbcEventAnalyticsManager {
     } else if (params.isPiDisagDimension(col)) {
       return piDisagQueryGenerator.getColumnForSelectOrGroupBy(params, col, isGroupByClause);
     } else {
-      return quoteAlias(col);
+      return isGroupByClause ? quoteAlias(col) : quoteAlias(col) + " as " + col;
     }
   }
 
@@ -2436,7 +2446,7 @@ public abstract class AbstractJdbcEventAnalyticsManager {
    */
   private void addShadowEventTableCte(EventQueryParams params, CteContext cteContext) {
     // Create a shadow CTE with the EXACT same name as the real event table
-    String eventTableName = "analytics_event_" + params.getProgram().getUid();
+    String eventTableName = AnalyticsTableNames.eventTable(params.getProgram());
 
     SelectBuilder shadowEvents = new SelectBuilder();
 
@@ -2780,7 +2790,7 @@ public abstract class AbstractJdbcEventAnalyticsManager {
   private void buildProgramStageCte(
       CteContext cteContext, QueryItem item, EventQueryParams params) {
     // The event table name, e.g. "analytics_event_XYZ".
-    String eventTableName = ANALYTICS_EVENT + item.getProgram().getUid();
+    String eventTableName = AnalyticsTableNames.eventTable(item.getProgram());
 
     // Quoted column name for the item (e.g. "ax"."my_column").
     String colName = quote(item.getItemName());
@@ -3107,7 +3117,7 @@ public abstract class AbstractJdbcEventAnalyticsManager {
    */
   private String buildAggregateFilterCteSql(List<QueryItem> stageItems, EventQueryParams params) {
     QueryItem firstItem = stageItems.get(0);
-    String tableName = "analytics_event_" + firstItem.getProgram().getUid().toLowerCase();
+    String tableName = AnalyticsTableNames.eventTable(firstItem.getProgram());
     String stageUid = firstItem.getProgramStage().getUid();
 
     List<String> innerColumns = new ArrayList<>();
@@ -3204,10 +3214,7 @@ public abstract class AbstractJdbcEventAnalyticsManager {
               // Determine the correct table: event table or enrollment table
               String tableName =
                   item.hasProgramStage()
-                      ? "analytics_event_"
-                          + item.getProgram()
-                              .getUid()
-                              .toLowerCase() // Event table for program stage
+                      ? AnalyticsTableNames.eventTable(item.getProgram())
                       : params.getTableName(); // Enrollment table
 
               String programStageCondition =

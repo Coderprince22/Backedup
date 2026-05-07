@@ -159,7 +159,8 @@ class DefaultProgramIndicatorSubqueryBuilderTest {
                 "row_number() over (partition by enrollment order by occurreddate desc) as rn"),
         "Value CTE SQL content check");
     assertTrue(
-        valueCte.getCteDefinition().contains("from " + eventTable), "Value CTE SQL content check");
+        valueCte.getCteDefinition().contains("from " + eventTable.toLowerCase()),
+        "Value CTE SQL content check");
     assertFalse(
         valueCte.getCteDefinition().contains("limit 1"),
         "Value CTE SQL should not contain LIMIT 1");
@@ -175,7 +176,9 @@ class DefaultProgramIndicatorSubqueryBuilderTest {
     String valueCteAlias = valueCte.getAlias(); // Get the generated alias
 
     // Assert directly on the mainCteSql string
-    assertTrue(mainCteSql.startsWith("select subax.enrollment, "), "Main CTE SQL start check");
+    assertTrue(
+        mainCteSql.startsWith("select subax.enrollment as enrollment, "),
+        "Main CTE SQL start check");
     // Check aggregation function (assuming SUM based on default non-custom type)
     assertTrue(
         mainCteSql.contains("sum(" + valueCteAlias + ".value)"),
@@ -228,7 +231,7 @@ class DefaultProgramIndicatorSubqueryBuilderTest {
                 + "from %s where \"eventstatus\" is not null"
                 + " ) latest "
                 + "where rn = 1 and \"eventstatus\" = 'ACTIVE'",
-            eventTable);
+            eventTable.toLowerCase());
     assertEquals(
         normalizeSql(expectedFilterSql),
         normalizeSql(filterCte.getCteDefinition()),
@@ -242,7 +245,9 @@ class DefaultProgramIndicatorSubqueryBuilderTest {
     String mainCteSql = mainPiCte.getCteDefinition(); // Get SQL directly from definition
     String filterCteAlias = filterCte.getAlias();
 
-    assertTrue(mainCteSql.startsWith("select subax.enrollment, "), "Main CTE SQL start check");
+    assertTrue(
+        mainCteSql.startsWith("select subax.enrollment as enrollment, "),
+        "Main CTE SQL start check");
     assertTrue(
         mainCteSql.contains("avg(1)"),
         "Main CTE SQL expression check"); // Simple expression used, assuming SUM default
@@ -326,7 +331,9 @@ class DefaultProgramIndicatorSubqueryBuilderTest {
     String createdAlias = createdCte.getAlias();
     String scheduledAlias = scheduledCte.getAlias();
 
-    assertTrue(mainCteSql.startsWith("select subax.enrollment, "), "Main CTE SQL start check");
+    assertTrue(
+        mainCteSql.startsWith("select subax.enrollment as enrollment, "),
+        "Main CTE SQL start check");
     assertTrue(mainCteSql.contains("avg(1)"), "Main CTE SQL expression check"); // Simple expression
     assertTrue(
         mainCteSql.contains(" from " + enrollmentTable + " as " + subax),
@@ -391,7 +398,9 @@ class DefaultProgramIndicatorSubqueryBuilderTest {
     String valueAlias = valueCte.getAlias();
     String filterAlias = filterCte.getAlias();
 
-    assertTrue(mainCteSql.startsWith("select subax.enrollment, "), "Main CTE SQL start check");
+    assertTrue(
+        mainCteSql.startsWith("select subax.enrollment as enrollment, "),
+        "Main CTE SQL start check");
     assertTrue(
         mainCteSql.contains("avg(" + valueAlias + ".value)"),
         "Main CTE SQL expression check"); // Expression uses value alias
@@ -455,7 +464,7 @@ class DefaultProgramIndicatorSubqueryBuilderTest {
 
     String expectedMainSql =
         String.format(
-            "select subax.enrollment, avg(%s.value + %s.value) as value "
+            "select subax.enrollment as enrollment, avg(%s.value + %s.value) as value "
                 + "from %s as subax "
                 + "left join %s %s on %s.enrollment = subax.enrollment and %s.rn = 1 "
                 + " "
@@ -508,7 +517,7 @@ class DefaultProgramIndicatorSubqueryBuilderTest {
 
     String expectedMainSql =
         String.format(
-            "select subax.enrollment, avg(1) as value "
+            "select subax.enrollment as enrollment, avg(1) as value "
                 + "from %s as subax "
                 + "inner join %s %s on %s.enrollment = subax.enrollment "
                 + // The one inner join
@@ -563,7 +572,9 @@ class DefaultProgramIndicatorSubqueryBuilderTest {
     assertNotNull(mainPiCte, "Main PI CTE Definition should not be null");
     String mainCteSql = mainPiCte.getCteDefinition();
 
-    assertTrue(mainCteSql.startsWith("select subax.enrollment, "), "Main CTE SQL start check");
+    assertTrue(
+        mainCteSql.startsWith("select subax.enrollment as enrollment, "),
+        "Main CTE SQL start check");
     assertTrue(
         mainCteSql.contains("avg(100)"),
         "Main CTE SQL expression check"); // Assuming SUM default agg type
@@ -691,7 +702,7 @@ class DefaultProgramIndicatorSubqueryBuilderTest {
         normalizeSql(cteSql)
             .matches(
                 ".* from "
-                    + eventTable
+                    + eventTable.toLowerCase()
                     + " where \"eventstatus\" is not null and "
                     + normalizeSql(expectedBoundarySql)
                     + ".*\\) latest where rn = 1.*"),
@@ -738,7 +749,8 @@ class DefaultProgramIndicatorSubqueryBuilderTest {
     String cteSql = valueCte.getCteDefinition();
     assertTrue(
         normalizeSql(cteSql)
-            .matches(".* from " + eventTable + " where \"occurreddate\" is not null\\s*"),
+            .matches(
+                ".* from " + eventTable.toLowerCase() + " where \"occurreddate\" is not null\\s*"),
         "Value CTE SQL should only contain base WHERE conditions, no boundaries added. SQL: "
             + cteSql);
     assertFalse(cteSql.contains(">="), "SQL should not contain '>=' from boundary");

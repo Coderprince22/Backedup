@@ -53,9 +53,10 @@ import org.testcontainers.containers.MinIOContainer;
  */
 public class MinIOTestExtension implements AfterAllCallback {
 
+  public static final String MINIO_USER = "testuser";
+  public static final String MINIO_PASSWORD = "testpassword";
+
   private static final String S3_URL;
-  private static final String MINIO_USER = "testuser";
-  private static final String MINIO_PASSWORD = "testpassword";
   private static final MinIOContainer MIN_IO_CONTAINER;
 
   static {
@@ -65,6 +66,13 @@ public class MinIOTestExtension implements AfterAllCallback {
             .withPassword(MINIO_PASSWORD);
     MIN_IO_CONTAINER.start();
     S3_URL = MIN_IO_CONTAINER.getS3URL();
+  }
+
+  /**
+   * Endpoint URL the running MinIO container is reachable on (e.g. {@code http://localhost:32812}).
+   */
+  public static String s3Url() {
+    return S3_URL;
   }
 
   public static class DhisConfig {
